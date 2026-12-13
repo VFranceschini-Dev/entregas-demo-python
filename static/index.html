@@ -184,7 +184,7 @@ function App() {
   const Pantalla = PESTANAS[actual];
   return (<>
     <h1>Entregas de equipos</h1>
-    <p>Demo con datos ficticios.</p>
+    <p className="aviso">Demo pública: usá solo datos inventados. Los datos son temporales y se borran solos.</p>
     <nav>{Object.keys(PESTANAS).map(n =>
       <button key={n} className={n === actual ? "activo" : ""} onClick={() => { setActual(n); setAviso(""); }}>{n}</button>)}
     </nav>

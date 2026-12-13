@@ -120,7 +120,10 @@ def crear_entrega(nueva: NuevaEntrega, request: Request):
         raise HTTPException(409, "Ese equipo ya fue entregado")
 
     token = secrets.token_urlsafe(24)  # imposible de adivinar
-    enlace = f"{str(request.base_url).rstrip('/')}/firmar/{token}"
+    base = str(request.base_url).rstrip("/")
+    if os.getenv("VERCEL"):  # detrás del proxy de Vercel el sitio siempre es https
+        base = base.replace("http://", "https://", 1)
+    enlace = f"{base}/firmar/{token}"
     ticket = zammad.crear_ticket(
         usuario[0]["correo"],
         f"Comprobante de entrega: {equipo[0]['descripcion']}",
@@ -136,7 +139,7 @@ def crear_entrega(nueva: NuevaEntrega, request: Request):
 
 @app.get("/api/correos")
 def bandeja_simulada():
-    return sorted(zammad.tickets.values(), key=lambda t: -t["numero"])
+    return zammad.listar()
 
 
 @app.get("/api/firma/{token}")
@@ -202,6 +205,9 @@ def procesar_factura(aviso: dict) -> str:
 
 @app.post("/api/facturas-zammad")
 async def webhook(request: Request):
+    # En internet no se acepta el secreto de ejemplo, que está a la vista en el código.
+    if os.getenv("VERCEL") and not os.getenv("WEBHOOK_SECRET"):
+        raise HTTPException(503, "Webhook no configurado")
     cuerpo = await request.body()
     if not firma_valida(cuerpo, request.headers.get("x-hub-signature", "")):
         raise HTTPException(401, "Firma inválida")

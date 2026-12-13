@@ -1,25 +1,32 @@
-"""Zammad simulado: guarda tickets y correos en memoria. No sale nada a internet.
+"""Zammad simulado: guarda tickets y correos en la base de la demo. No sale nada a internet.
 
 En una instalación real estas funciones harían llamadas a la API REST de Zammad
 con un token guardado en una variable de entorno, nunca en el navegador.
 """
-from itertools import count
-
-_numeros = count(1001)
-tickets: dict[int, dict] = {}
+from . import db
 
 
 def crear_ticket(correo: str, titulo: str, cuerpo: str) -> int:
-    numero = next(_numeros)
-    tickets[numero] = {"numero": numero, "para": correo, "titulo": titulo,
-                       "correo": cuerpo, "notas": [], "estado": "abierto"}
+    con = db.conectar()
+    with con:
+        numero = con.execute("SELECT COALESCE(MAX(numero), 1000) + 1 FROM tickets").fetchone()[0]
+        con.execute("INSERT INTO tickets (numero, para, titulo, correo) VALUES (?,?,?,?)",
+                    (numero, correo, titulo, cuerpo))
+    con.close()
     return numero
 
 
 def agregar_nota(numero: int, texto: str, cerrar: bool = False) -> None:
-    ticket = tickets.get(numero)
-    if ticket is None:  # el servidor se reinició y la memoria se vació
-        return
-    ticket["notas"].append(texto)
-    if cerrar:
-        ticket["estado"] = "cerrado"
+    con = db.conectar()
+    with con:
+        con.execute("UPDATE tickets SET notas = notas || ?, estado = ? WHERE numero = ?",
+                    (texto + "\n", "cerrado" if cerrar else "abierto", numero))
+    con.close()
+
+
+def listar() -> list[dict]:
+    con = db.conectar()
+    try:
+        return [dict(f) for f in con.execute("SELECT * FROM tickets ORDER BY numero DESC")]
+    finally:
+        con.close()

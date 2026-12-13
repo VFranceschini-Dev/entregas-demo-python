@@ -1,8 +1,11 @@
 """Base de datos SQLite con datos ficticios."""
+import os
 import sqlite3
 from pathlib import Path
 
-RUTA = Path(__file__).resolve().parent.parent / "demo.db"
+# En Vercel solo se puede escribir en /tmp y los datos son temporales.
+RUTA = (Path("/tmp/demo.db") if os.getenv("VERCEL")
+        else Path(__file__).resolve().parent.parent / "demo.db")
 
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS usuarios (
@@ -18,6 +21,10 @@ CREATE TABLE IF NOT EXISTS entregas (
     equipo_id INTEGER NOT NULL REFERENCES equipos(id),
     token TEXT NOT NULL UNIQUE, ticket INTEGER NOT NULL,
     creada TEXT NOT NULL, firmada TEXT, firmante TEXT, documento TEXT, ip TEXT, huella TEXT
+);
+CREATE TABLE IF NOT EXISTS tickets (
+    numero INTEGER PRIMARY KEY, para TEXT NOT NULL, titulo TEXT NOT NULL,
+    correo TEXT NOT NULL, estado TEXT NOT NULL DEFAULT 'abierto', notas TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS proveedores (
     id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, correo TEXT NOT NULL UNIQUE
