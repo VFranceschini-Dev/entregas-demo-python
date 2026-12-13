@@ -4,8 +4,8 @@ import sqlite3
 from pathlib import Path
 
 # En Vercel solo se puede escribir en /tmp y los datos son temporales.
-RUTA = (Path("/tmp/demo2.db") if os.getenv("VERCEL")
-        else Path(__file__).resolve().parent.parent / "demo2.db")
+RUTA = (Path("/tmp/demo3.db") if os.getenv("VERCEL")
+        else Path(__file__).resolve().parent.parent / "demo3.db")
 
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS usuarios (
@@ -21,21 +21,29 @@ CREATE TABLE IF NOT EXISTS equipos (
 CREATE TABLE IF NOT EXISTS entregas (
     id INTEGER PRIMARY KEY,
     usuario_id INTEGER NOT NULL REFERENCES usuarios(id),
-    equipo_id INTEGER NOT NULL REFERENCES equipos(id),
-    token TEXT NOT NULL UNIQUE, ticket INTEGER NOT NULL,
-    creada TEXT NOT NULL, firmada TEXT, firmante TEXT, documento TEXT, ip TEXT, huella TEXT
+    sucursal TEXT NOT NULL, sector TEXT NOT NULL, responsable TEXT NOT NULL,
+    token TEXT NOT NULL UNIQUE, ticket INTEGER NOT NULL, creada TEXT NOT NULL,
+    vista TEXT, firmada TEXT, firmante TEXT, documento TEXT, fuente TEXT, ip TEXT, huella TEXT
+);
+CREATE TABLE IF NOT EXISTS entrega_items (
+    entrega_id INTEGER NOT NULL REFERENCES entregas(id),
+    equipo_id INTEGER NOT NULL UNIQUE REFERENCES equipos(id)
 );
 CREATE TABLE IF NOT EXISTS tickets (
     numero INTEGER PRIMARY KEY, para TEXT NOT NULL, titulo TEXT NOT NULL,
     correo TEXT NOT NULL, estado TEXT NOT NULL DEFAULT 'abierto', notas TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS proveedores (
-    id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, correo TEXT NOT NULL UNIQUE
+    id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, cuit TEXT NOT NULL UNIQUE, correo TEXT NOT NULL UNIQUE
 );
 CREATE TABLE IF NOT EXISTS facturas (
     id INTEGER PRIMARY KEY, proveedor_id INTEGER NOT NULL REFERENCES proveedores(id),
-    articulo_id INTEGER NOT NULL UNIQUE, asunto TEXT NOT NULL, recibida TEXT NOT NULL
+    numero TEXT NOT NULL DEFAULT '', fecha TEXT NOT NULL DEFAULT '', total REAL,
+    moneda TEXT NOT NULL DEFAULT 'ARS' CHECK (moneda IN ('ARS','USD')),
+    estado TEXT NOT NULL DEFAULT 'pendiente' CHECK (estado IN ('pendiente','procesada')),
+    origen TEXT NOT NULL, asunto TEXT NOT NULL, articulo_id INTEGER UNIQUE, recibida TEXT NOT NULL
 );
+CREATE UNIQUE INDEX IF NOT EXISTS factura_unica ON facturas (proveedor_id, numero) WHERE numero <> '';
 """
 
 DATOS = """
@@ -48,8 +56,8 @@ INSERT OR IGNORE INTO equipos (descripcion, serie, tipo, estado) VALUES
   ('Monitor 24 pulgadas',    'DEMO-MO-002', 'monitor',   'disponible'),
   ('Teléfono móvil',         'DEMO-TE-003', 'telefono',  'disponible'),
   ('Impresora de etiquetas', 'DEMO-IM-004', 'impresora', 'mantenimiento');
-INSERT OR IGNORE INTO proveedores (nombre, correo) VALUES
-  ('Insumos Ficticios SA', 'facturacion@insumos.example');
+INSERT OR IGNORE INTO proveedores (nombre, cuit, correo) VALUES
+  ('Insumos Ficticios SA', '30-00000000-7', 'facturacion@insumos.example');
 """
 
 

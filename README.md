@@ -13,17 +13,20 @@ Abrí http://127.0.0.1:8000 (la documentación de la API está en /docs).
 
 Pruebas:  .venv\Scripts\python -m pytest
 
-Para empezar de cero, cerrá el servidor y borrá el archivo demo2.db.
+Para empezar de cero, cerrá el servidor y borrá el archivo demo3.db.
 
 ## Recorrido para mostrarla
 1. Panel: totales y equipos por estado y tipo.
 2. Equipamientos: alta, edición, baja y búsqueda.
 3. Colaboradores: agregar uno local; los del directorio son de solo lectura.
-4. Entregas: elegir colaborador y equipo, y firmar el comprobante.
-5. Correos y Facturas: el Zammad simulado y el webhook.
+4. Entregas: elegir colaborador y uno o varios equipos; firmar e imprimir la constancia.
+5. Correos: ver el mensaje, las notas y el estado del ticket (Zammad simulado).
+6. Proveedores y Facturas: simular un correo o subir el PDF de ejemplo, revisar y procesar.
 
 ## Dónde está cada cosa
-- app/main.py: las rutas de la API (FastAPI)
+- app/main.py: colaboradores, equipos y panel (FastAPI)
+- app/entregas.py: comprobantes y firma
+- app/facturas.py: proveedores, webhook y lectura de PDF
 - app/db.py: tablas y datos ficticios (SQLite, SQL a mano)
 - app/zammad.py: el Zammad simulado
 - static/index.html: la pantalla en React
