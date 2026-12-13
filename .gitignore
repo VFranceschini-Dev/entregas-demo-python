@@ -1,4 +1,4 @@
 .venv/
-demo.db
+demo2.db
 __pycache__/
 .pytest_cache/

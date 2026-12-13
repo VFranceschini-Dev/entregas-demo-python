@@ -42,3 +42,22 @@ def test_webhook_exige_firma_y_no_duplica(cliente):
     assert cliente.post("/api/facturas-zammad", content=cuerpo, headers=cabecera).json()["resultado"] == "cargada"
     otra = cliente.post("/api/facturas-zammad", content=cuerpo, headers=cabecera).json()["resultado"]
     assert otra.startswith("ignorada")
+
+
+def test_abm_equipos_y_panel(cliente):
+    equipo = {"descripcion": "Notebook de prueba", "serie": "x-1", "tipo": "notebook"}
+    nuevo = cliente.post("/api/equipos", json=equipo).json()["id"]
+    assert cliente.post("/api/equipos", json=equipo).status_code == 409
+    cambio = {**equipo, "estado": "mantenimiento"}
+    assert cliente.put(f"/api/equipos/{nuevo}", json=cambio).status_code == 200
+    assert cliente.post("/api/entregas", json={"usuario_id": 1, "equipo_id": nuevo}).status_code == 409
+    assert cliente.delete(f"/api/equipos/{nuevo}").status_code == 200
+    cliente.post("/api/entregas", json={"usuario_id": 1, "equipo_id": 1})
+    assert cliente.delete("/api/equipos/1").status_code == 409
+    assert cliente.get("/api/panel").json()["firmas_pendientes"] == 1
+
+
+def test_directorio_es_solo_lectura(cliente):
+    datos = {"nombre": "Otro Nombre", "correo": "otro@empresa.example", "sector": "Taller"}
+    assert cliente.put("/api/usuarios/1", json=datos).status_code == 404
+    assert cliente.delete("/api/usuarios/1").status_code == 404

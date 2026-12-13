@@ -15,6 +15,13 @@
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
   td, th { text-align: left; padding: 7px; border-bottom: 1px solid #e6e8ec; overflow-wrap: anywhere; }
   .aviso { background: #e8f0fc; padding: 10px; border-radius: 6px; margin-bottom: 12px; }
+  section { overflow-x: auto; }
+  .tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+  .numero { font-size: 32px; font-weight: 700; color: #2456a6; }
+  .fila { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .fila span { width: 120px; }
+  .barra { height: 14px; background: #2456a6; border-radius: 4px; }
+  td { overflow-wrap: normal; }
 </style>
 </head>
 <body>
@@ -28,6 +35,7 @@ const { useState, useEffect } = React;
 async function api(ruta, datos) {
   const opciones = datos === undefined ? {} : {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos) };
+  if (datos && datos.metodo) { opciones.method = datos.metodo; opciones.body = JSON.stringify(datos.cuerpo); }
   const res = await fetch(ruta, opciones);
   const cuerpo = await res.json();
   if (!res.ok) throw new Error(typeof cuerpo.detail === "string" ? cuerpo.detail : "Revisá los datos ingresados");
@@ -53,39 +61,106 @@ function Tabla({ columnas, filas }) {
   );
 }
 
-function Usuarios({ avisar }) {
-  const [busqueda, setBusqueda] = useState("");
-  const [usuarios, recargar] = useLista("/api/usuarios?correo=" + encodeURIComponent(busqueda));
-  const [nuevo, setNuevo] = useState({ nombre: "", correo: "", sector: "" });
+const VACIO_C = { nombre: "", correo: "", sector: "" };
+const VACIO_E = { descripcion: "", serie: "", tipo: "notebook", estado: "disponible" };
+const TIPOS = ["notebook", "monitor", "telefono", "impresora", "otro"];
+
+// Alta, edición y baja comparten esta lógica en las dos pantallas.
+function useAbm(ruta, vacio, avisar, recargar) {
+  const [form, setForm] = useState(vacio);
+  const [editando, setEditando] = useState(null);
+  const limpiar = () => { setForm(vacio); setEditando(null); };
   async function guardar(e) {
     e.preventDefault();
     try {
-      await api("/api/usuarios", nuevo);
-      setNuevo({ nombre: "", correo: "", sector: "" });
-      recargar(); avisar("Usuario agregado a la tabla local");
+      await api(editando ? ruta + "/" + editando : ruta, editando ? { metodo: "PUT", cuerpo: form } : form);
+      limpiar(); recargar(); avisar("Guardado");
     } catch (err) { avisar(err.message); }
   }
+  async function borrar(id) {
+    if (!confirm("¿Borrar este registro?")) return;
+    try { await api(ruta + "/" + id, { metodo: "DELETE" }); limpiar(); recargar(); avisar("Borrado"); }
+    catch (err) { avisar(err.message); }
+  }
+  const editar = fila => { setEditando(fila.id);
+    setForm(Object.fromEntries(Object.keys(vacio).map(k => [k, fila[k]]))); };
+  const campo = k => ({ "aria-label": k, placeholder: k, value: form[k], onChange: e => setForm({ ...form, [k]: e.target.value }) });
+  return { editando, guardar, borrar, editar, limpiar, campo };
+}
+
+function Panel() {
+  const [d, setD] = useState(null);
+  useEffect(() => { api("/api/panel").then(setD); }, []);
+  if (!d) return <p>Cargando…</p>;
+  const Barras = ({ titulo, filas, clave }) => (
+    <section><h3>{titulo}</h3>{filas.map(f =>
+      <div className="fila" key={f[clave]}><span>{f[clave]}</span>
+        <div className="barra" style={{ width: (f.n / d.equipos * 60) + "%" }}></div><b>{f.n}</b></div>)}
+    </section>);
+  return (<>
+    <div className="tarjetas">
+      {[["Equipos", d.equipos], ["Colaboradores", d.colaboradores], ["Firmas pendientes", d.firmas_pendientes]].map(([t, n]) =>
+        <section key={t}><div className="numero">{n}</div>{t}</section>)}
+    </div>
+    <Barras titulo="Equipos por estado" filas={d.por_estado} clave="estado" />
+    <Barras titulo="Equipos por tipo" filas={d.por_tipo} clave="tipo" />
+  </>);
+}
+
+function Equipamientos({ avisar }) {
+  const [busqueda, setBusqueda] = useState("");
+  const [equipos, recargar] = useLista("/api/equipos");
+  const abm = useAbm("/api/equipos", VACIO_E, avisar, recargar);
+  const filtrados = equipos.filter(e => (e.descripcion + " " + e.serie).toLowerCase().includes(busqueda.toLowerCase()));
   return (<>
     <section>
-      <h3>Buscar por correo</h3>
-      <input placeholder="ana.perez@" value={busqueda} onChange={e => setBusqueda(e.target.value)} />
-      <Tabla filas={usuarios} columnas={[["Nombre", u => u.nombre], ["Correo", u => u.correo],
-        ["Sector", u => u.sector], ["Origen", u => u.origen]]} />
+      <h3>{abm.editando ? "Editar equipo" : "Equipo nuevo"}</h3>
+      <form onSubmit={abm.guardar}>
+        <input {...abm.campo("descripcion")} /><input {...abm.campo("serie")} />
+        <select {...abm.campo("tipo")}>{TIPOS.map(t => <option key={t}>{t}</option>)}</select>
+        <select {...abm.campo("estado")}>{["disponible", "asignado", "mantenimiento", "baja"].map(t => <option key={t}>{t}</option>)}</select>
+        <button className="principal">Guardar</button>
+        {abm.editando && <button type="button" onClick={abm.limpiar}>Cancelar</button>}
+      </form>
     </section>
     <section>
-      <h3>Usuario nuevo</h3>
-      <form onSubmit={guardar}>
-        {["nombre", "correo", "sector"].map(c =>
-          <input key={c} placeholder={c} value={nuevo[c]} onChange={e => setNuevo({ ...nuevo, [c]: e.target.value })} />)}
-        <button className="principal">Agregar</button>
+      <h3>Equipamientos</h3>
+      <input placeholder="Buscar por descripción o serie" value={busqueda} onChange={e => setBusqueda(e.target.value)} />
+      <Tabla filas={filtrados} columnas={[["Descripción", e => e.descripcion], ["Serie", e => e.serie], ["Tipo", e => e.tipo],
+        ["Estado", e => e.estado], ["Asignado a", e => e.asignado_a || "-"],
+        ["Acciones", e => <><button onClick={() => abm.editar(e)}>Editar</button> <button onClick={() => abm.borrar(e.id)}>Borrar</button></>]]} />
+    </section>
+  </>);
+}
+
+function Colaboradores({ avisar }) {
+  const [busqueda, setBusqueda] = useState("");
+  const [usuarios, recargar] = useLista("/api/usuarios?correo=" + encodeURIComponent(busqueda));
+  const abm = useAbm("/api/usuarios", VACIO_C, avisar, recargar);
+  return (<>
+    <section>
+      <h3>{abm.editando ? "Editar colaborador" : "Colaborador nuevo"}</h3>
+      <form onSubmit={abm.guardar}>
+        <input {...abm.campo("nombre")} /><input {...abm.campo("correo")} /><input {...abm.campo("sector")} />
+        <button className="principal">Guardar</button>
+        {abm.editando && <button type="button" onClick={abm.limpiar}>Cancelar</button>}
       </form>
+    </section>
+    <section>
+      <h3>Colaboradores</h3>
+      <input placeholder="Buscar por correo" value={busqueda} onChange={e => setBusqueda(e.target.value)} />
+      <Tabla filas={usuarios} columnas={[["Nombre", u => u.nombre], ["Correo", u => u.correo], ["Sector", u => u.sector],
+        ["Origen", u => u.origen],
+        ["Acciones", u => u.origen === "local"
+          ? <><button onClick={() => abm.editar(u)}>Editar</button> <button onClick={() => abm.borrar(u.id)}>Borrar</button></>
+          : "solo lectura"]]} />
     </section>
   </>);
 }
 
 function Entregas({ avisar }) {
   const [usuarios] = useLista("/api/usuarios");
-  const [equipos, recargarEquipos] = useLista("/api/equipos");
+  const [equipos, recargarEquipos] = useLista("/api/equipos?disponibles=true");
   const [entregas, recargarEntregas] = useLista("/api/entregas");
   const [usuario, setUsuario] = useState("");
   const [equipo, setEquipo] = useState("");
@@ -169,15 +244,15 @@ function Firmar({ token }) {
             <input placeholder="Documento (inventado)" value={documento} onChange={e => setDocumento(e.target.value)} />
             <button className="principal">Firmar</button>
           </form>}
-      <p><a href="/">Volver al panel</a></p>
+      <p><a href="/#Entregas">Volver a las entregas</a></p>
     </>}
   </section>);
 }
 
-const PESTANAS = { Entregas, Usuarios, Correos, Facturas };
+const PESTANAS = { Panel, Equipamientos, Colaboradores, Entregas, Correos, Facturas };
 
 function App() {
-  const [actual, setActual] = useState("Entregas");
+  const [actual, setActual] = useState(PESTANAS[location.hash.slice(1)] ? location.hash.slice(1) : "Panel");
   const [aviso, setAviso] = useState("");
   const token = location.pathname.startsWith("/firmar/") ? location.pathname.split("/")[2] : null;
   if (token) return <Firmar token={token} />;

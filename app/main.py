@@ -8,6 +8,7 @@ import secrets
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
@@ -45,6 +46,13 @@ class NuevoUsuario(BaseModel):
     nombre: str = Field(min_length=2)
     correo: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
     sector: str = Field(min_length=2)
+
+
+class Equipo(BaseModel):
+    descripcion: str = Field(min_length=3)
+    serie: str = Field(min_length=3)
+    tipo: Literal["notebook", "monitor", "telefono", "impresora", "otro"]
+    estado: Literal["disponible", "asignado", "mantenimiento", "baja"] = "disponible"
 
 
 class NuevaEntrega(BaseModel):
@@ -89,16 +97,98 @@ def crear_usuario(u: NuevoUsuario):
         con.close()
 
 
-# ---------- Entregas ----------
+def ejecutar(sql: str, parametros: tuple, repetido: str) -> int:
+    """Guarda un cambio y devuelve cuántas filas tocó (o el id nuevo al insertar)."""
+    con = db.conectar()
+    try:
+        with con:
+            fila = con.execute(sql, parametros)
+        return fila.lastrowid if sql.lstrip().upper().startswith("INSERT") else fila.rowcount
+    except db.sqlite3.IntegrityError:
+        raise HTTPException(409, repetido)
+    finally:
+        con.close()
+
+
+@app.put("/api/usuarios/{usuario_id}")
+def editar_usuario(usuario_id: int, u: NuevoUsuario):
+    """Solo se editan los locales: el directorio es de solo lectura."""
+    cambios = ejecutar(
+        "UPDATE usuarios SET nombre=?, correo=?, sector=? WHERE id=? AND origen='local'",
+        (u.nombre.strip(), u.correo.lower(), u.sector.strip(), usuario_id),
+        "Ya existe un usuario con ese correo")
+    if not cambios:
+        raise HTTPException(404, "No existe o es del directorio (solo lectura)")
+    return {"ok": True}
+
+
+@app.delete("/api/usuarios/{usuario_id}")
+def borrar_usuario(usuario_id: int):
+    cambios = ejecutar("DELETE FROM usuarios WHERE id=? AND origen='local'", (usuario_id,),
+                       "Tiene entregas registradas: no se puede borrar")
+    if not cambios:
+        raise HTTPException(404, "No existe o es del directorio (solo lectura)")
+    return {"ok": True}
+
+
+# ---------- Equipamientos ----------
 @app.get("/api/equipos")
-def listar_equipos():
-    """Equipos que todavía no fueron entregados."""
-    return consultar(
-        """SELECT e.* FROM equipos e
-           LEFT JOIN entregas t ON t.equipo_id = e.id
-           WHERE t.id IS NULL ORDER BY e.id""")
+def listar_equipos(disponibles: bool = False):
+    sql = """SELECT e.*, u.nombre AS asignado_a FROM equipos e
+             LEFT JOIN entregas t ON t.equipo_id = e.id
+             LEFT JOIN usuarios u ON u.id = t.usuario_id"""
+    if disponibles:
+        sql += " WHERE t.id IS NULL AND e.estado = 'disponible'"
+    return consultar(sql + " ORDER BY e.id")
 
 
+@app.post("/api/equipos", status_code=201)
+def crear_equipo(e: Equipo):
+    if e.estado == "asignado":
+        raise HTTPException(409, "Un equipo se asigna desde Entregas")
+    return {"id": ejecutar(
+        "INSERT INTO equipos (descripcion, serie, tipo, estado) VALUES (?,?,?,?)",
+        (e.descripcion.strip(), e.serie.strip().upper(), e.tipo, e.estado),
+        "Ya existe un equipo con ese número de serie")}
+
+
+@app.put("/api/equipos/{equipo_id}")
+def editar_equipo(equipo_id: int, e: Equipo):
+    entregado = consultar("SELECT 1 FROM entregas WHERE equipo_id = ?", (equipo_id,))
+    if (e.estado == "asignado") != bool(entregado):
+        raise HTTPException(409, "El estado 'asignado' depende de las entregas")
+    cambios = ejecutar(
+        "UPDATE equipos SET descripcion=?, serie=?, tipo=?, estado=? WHERE id=?",
+        (e.descripcion.strip(), e.serie.strip().upper(), e.tipo, e.estado, equipo_id),
+        "Ya existe un equipo con ese número de serie")
+    if not cambios:
+        raise HTTPException(404, "Equipo inexistente")
+    return {"ok": True}
+
+
+@app.delete("/api/equipos/{equipo_id}")
+def borrar_equipo(equipo_id: int):
+    if not ejecutar("DELETE FROM equipos WHERE id=?", (equipo_id,),
+                    "Tiene entregas registradas: no se puede borrar"):
+        raise HTTPException(404, "Equipo inexistente")
+    return {"ok": True}
+
+
+# ---------- Panel ----------
+@app.get("/api/panel")
+def panel():
+    def contar(sql: str) -> int:
+        return consultar(sql)[0]["n"]
+    return {
+        "equipos": contar("SELECT COUNT(*) AS n FROM equipos"),
+        "colaboradores": contar("SELECT COUNT(*) AS n FROM usuarios"),
+        "firmas_pendientes": contar("SELECT COUNT(*) AS n FROM entregas WHERE firmada IS NULL"),
+        "por_estado": consultar("SELECT estado, COUNT(*) AS n FROM equipos GROUP BY estado ORDER BY n DESC"),
+        "por_tipo": consultar("SELECT tipo, COUNT(*) AS n FROM equipos GROUP BY tipo ORDER BY n DESC"),
+    }
+
+
+# ---------- Entregas ----------
 @app.get("/api/entregas")
 def listar_entregas():
     return consultar(
@@ -116,6 +206,8 @@ def crear_entrega(nueva: NuevaEntrega, request: Request):
     equipo = consultar("SELECT * FROM equipos WHERE id = ?", (nueva.equipo_id,))
     if not usuario or not equipo:
         raise HTTPException(404, "Usuario o equipo inexistente")
+    if equipo[0]["estado"] in ("mantenimiento", "baja"):
+        raise HTTPException(409, "Ese equipo no está disponible")
     if consultar("SELECT 1 FROM entregas WHERE equipo_id = ?", (nueva.equipo_id,)):
         raise HTTPException(409, "Ese equipo ya fue entregado")
 
@@ -133,6 +225,7 @@ def crear_entrega(nueva: NuevaEntrega, request: Request):
         con.execute(
             "INSERT INTO entregas (usuario_id, equipo_id, token, ticket, creada) VALUES (?,?,?,?,?)",
             (nueva.usuario_id, nueva.equipo_id, token, ticket, ahora()))
+        con.execute("UPDATE equipos SET estado='asignado' WHERE id=?", (nueva.equipo_id,))
     con.close()
     return {"ticket": ticket, "enlace": enlace}
 
