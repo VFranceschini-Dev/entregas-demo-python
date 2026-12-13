@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entregas de equipos (demo)</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f4f5f7; color: #1d232b; }
+  main { max-width: 820px; margin: auto; padding: 20px; }
+  nav { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
+  section { background: #fff; border: 1px solid #dde1e6; border-radius: 10px; padding: 16px; margin-bottom: 14px; }
+  button { padding: 8px 14px; border: 1px solid #2456a6; border-radius: 6px; background: #fff; color: #2456a6; cursor: pointer; }
+  button.activo, button.principal { background: #2456a6; color: #fff; }
+  input, select { padding: 8px; margin: 0 8px 8px 0; border: 1px solid #bbc2cc; border-radius: 6px; max-width: 100%; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  td, th { text-align: left; padding: 7px; border-bottom: 1px solid #e6e8ec; overflow-wrap: anywhere; }
+  .aviso { background: #e8f0fc; padding: 10px; border-radius: 6px; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<main id="app">Cargando… (necesita internet la primera vez para bajar React)</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.26.4/babel.min.js"></script>
+<script type="text/babel">
+const { useState, useEffect } = React;
+
+async function api(ruta, datos) {
+  const opciones = datos === undefined ? {} : {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(datos) };
+  const res = await fetch(ruta, opciones);
+  const cuerpo = await res.json();
+  if (!res.ok) throw new Error(typeof cuerpo.detail === "string" ? cuerpo.detail : "Revisá los datos ingresados");
+  return cuerpo;
+}
+
+function useLista(ruta) {
+  const [filas, setFilas] = useState([]);
+  const cargar = () => api(ruta).then(setFilas);
+  useEffect(() => { cargar(); }, [ruta]);
+  return [filas, cargar];
+}
+
+function Tabla({ columnas, filas }) {
+  if (!filas.length) return <p>Todavía no hay datos.</p>;
+  return (
+    <table>
+      <thead><tr>{columnas.map(([t]) => <th key={t}>{t}</th>)}</tr></thead>
+      <tbody>{filas.map((f, i) =>
+        <tr key={f.id ?? i}>{columnas.map(([t, ver]) => <td key={t}>{ver(f)}</td>)}</tr>)}
+      </tbody>
+    </table>
+  );
+}
+
+function Usuarios({ avisar }) {
+  const [busqueda, setBusqueda] = useState("");
+  const [usuarios, recargar] = useLista("/api/usuarios?correo=" + encodeURIComponent(busqueda));
+  const [nuevo, setNuevo] = useState({ nombre: "", correo: "", sector: "" });
+  async function guardar(e) {
+    e.preventDefault();
+    try {
+      await api("/api/usuarios", nuevo);
+      setNuevo({ nombre: "", correo: "", sector: "" });
+      recargar(); avisar("Usuario agregado a la tabla local");
+    } catch (err) { avisar(err.message); }
+  }
+  return (<>
+    <section>
+      <h3>Buscar por correo</h3>
+      <input placeholder="ana.perez@" value={busqueda} onChange={e => setBusqueda(e.target.value)} />
+      <Tabla filas={usuarios} columnas={[["Nombre", u => u.nombre], ["Correo", u => u.correo],
+        ["Sector", u => u.sector], ["Origen", u => u.origen]]} />
+    </section>
+    <section>
+      <h3>Usuario nuevo</h3>
+      <form onSubmit={guardar}>
+        {["nombre", "correo", "sector"].map(c =>
+          <input key={c} placeholder={c} value={nuevo[c]} onChange={e => setNuevo({ ...nuevo, [c]: e.target.value })} />)}
+        <button className="principal">Agregar</button>
+      </form>
+    </section>
+  </>);
+}
+
+function Entregas({ avisar }) {
+  const [usuarios] = useLista("/api/usuarios");
+  const [equipos, recargarEquipos] = useLista("/api/equipos");
+  const [entregas, recargarEntregas] = useLista("/api/entregas");
+  const [usuario, setUsuario] = useState("");
+  const [equipo, setEquipo] = useState("");
+  async function entregar(e) {
+    e.preventDefault();
+    if (!usuario || !equipo) return avisar("Elegí un usuario y un equipo");
+    try {
+      const r = await api("/api/entregas", { usuario_id: Number(usuario), equipo_id: Number(equipo) });
+      setEquipo(""); recargarEquipos(); recargarEntregas();
+      avisar("Ticket #" + r.ticket + " creado. El correo está en la pestaña Correos.");
+    } catch (err) { avisar(err.message); }
+  }
+  return (<>
+    <section>
+      <h3>Nueva entrega</h3>
+      <form onSubmit={entregar}>
+        <select aria-label="Usuario" value={usuario} onChange={e => setUsuario(e.target.value)}>
+          <option value="">Usuario…</option>
+          {usuarios.map(u => <option key={u.id} value={u.id}>{u.nombre}</option>)}
+        </select>
+        <select aria-label="Equipo" value={equipo} onChange={e => setEquipo(e.target.value)}>
+          <option value="">Equipo…</option>
+          {equipos.map(q => <option key={q.id} value={q.id}>{q.descripcion} ({q.serie})</option>)}
+        </select>
+        <button className="principal">Entregar</button>
+      </form>
+    </section>
+    <section>
+      <h3>Entregas</h3>
+      <Tabla filas={entregas} columnas={[["Usuario", t => t.usuario], ["Equipo", t => t.equipo],
+        ["Ticket", t => "#" + t.ticket],
+        ["Estado", t => t.firmada ? "Firmada por " + t.firmante : <a href={"/firmar/" + t.token}>Pendiente: firmar</a>]]} />
+    </section>
+  </>);
+}
+
+function Correos() {
+  const [correos] = useLista("/api/correos");
+  return (<section>
+    <h3>Correos simulados (Zammad de mentira)</h3>
+    <Tabla filas={correos} columnas={[["Ticket", c => "#" + c.numero], ["Para", c => c.para],
+      ["Mensaje", c => c.correo], ["Estado", c => c.estado]]} />
+  </section>);
+}
+
+function Facturas({ avisar }) {
+  const [facturas, recargar] = useLista("/api/facturas");
+  async function simular() {
+    const r = await api("/api/demo/simular-factura", {});
+    recargar(); avisar("Factura " + r.resultado);
+  }
+  return (<section>
+    <h3>Facturas de proveedores</h3>
+    <button className="principal" onClick={simular}>Simular que llegó una factura</button>
+    <Tabla filas={facturas} columnas={[["Proveedor", f => f.proveedor], ["Asunto", f => f.asunto],
+      ["Recibida", f => new Date(f.recibida).toLocaleString("es-AR")]]} />
+  </section>);
+}
+
+function Firmar({ token }) {
+  const [dato, setDato] = useState(null);
+  const [error, setError] = useState("");
+  const [firmante, setFirmante] = useState("");
+  const [documento, setDocumento] = useState("");
+  const cargar = () => api("/api/firma/" + token).then(setDato).catch(e => setError(e.message));
+  useEffect(() => { cargar(); }, []);
+  async function firmar(e) {
+    e.preventDefault();
+    try { await api("/api/firma/" + token, { firmante, documento }); setError(""); cargar(); }
+    catch (err) { setError(err.message); }
+  }
+  return (<section>
+    <h2>Comprobante de entrega</h2>
+    {error && <p className="aviso">{error}</p>}
+    {dato && <>
+      <p>{dato.usuario} recibe: <b>{dato.equipo}</b> (serie {dato.serie})</p>
+      {dato.firmada
+        ? <p className="aviso">Firmado. Huella SHA-256: <br />{dato.huella}</p>
+        : <form onSubmit={firmar}>
+            <input placeholder="Nombre y apellido" value={firmante} onChange={e => setFirmante(e.target.value)} />
+            <input placeholder="Documento (inventado)" value={documento} onChange={e => setDocumento(e.target.value)} />
+            <button className="principal">Firmar</button>
+          </form>}
+      <p><a href="/">Volver al panel</a></p>
+    </>}
+  </section>);
+}
+
+const PESTANAS = { Entregas, Usuarios, Correos, Facturas };
+
+function App() {
+  const [actual, setActual] = useState("Entregas");
+  const [aviso, setAviso] = useState("");
+  const token = location.pathname.startsWith("/firmar/") ? location.pathname.split("/")[2] : null;
+  if (token) return <Firmar token={token} />;
+  const Pantalla = PESTANAS[actual];
+  return (<>
+    <h1>Entregas de equipos</h1>
+    <p>Demo con datos ficticios.</p>
+    <nav>{Object.keys(PESTANAS).map(n =>
+      <button key={n} className={n === actual ? "activo" : ""} onClick={() => { setActual(n); setAviso(""); }}>{n}</button>)}
+    </nav>
+    {aviso && <p className="aviso" role="status">{aviso}</p>}
+    <Pantalla avisar={setAviso} />
+  </>);
+}
+
+ReactDOM.createRoot(document.getElementById("app")).render(<App />);
+</script>
+</body>
+</html>
