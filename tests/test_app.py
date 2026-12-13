@@ -30,7 +30,7 @@ def test_entrega_y_firma(cliente):
     assert r.status_code == 201
     token = r.json()["enlace"].rsplit("/", 1)[1]
     assert cliente.post("/api/entregas", json={**ENTREGA, "equipo_ids": [3, 1]}).status_code == 409
-    assert len(cliente.get("/api/equipos", params={"disponibles": True}).json()) == 1  # el 3 no quedó tomado
+    assert 3 in [e["id"] for e in cliente.get("/api/equipos", params={"disponibles": True}).json()]  # no quedó tomado
     assert len(cliente.get(f"/api/firma/{token}").json()["equipos"]) == 2
     assert cliente.get("/api/entregas").json()[0]["estado"] == "vista"
     firma = {"firmante": "Ana Pérez", "documento": "00000000", "fuente": "Caveat", "acepto": True}
@@ -48,8 +48,9 @@ def test_factura_pdf_revision_y_duplicado(cliente):
     assert cliente.post("/api/facturas/subir", files=archivo).status_code == 409
     assert cliente.post("/api/facturas/subir", files={"archivo": ("x.pdf", b"no es pdf")}).status_code == 400
     cambios = {"numero": "0001-00000123", "fecha": "2026-12-10", "total": None, "moneda": "ARS", "estado": "procesada"}
-    assert cliente.put("/api/facturas/1", json=cambios).status_code == 409
-    assert cliente.put("/api/facturas/1", json={**cambios, "total": 10}).status_code == 200
+    ruta = f"/api/facturas/{cliente.get('/api/facturas').json()[0]['id']}"
+    assert cliente.put(ruta, json=cambios).status_code == 409
+    assert cliente.put(ruta, json={**cambios, "total": 10}).status_code == 200
     assert cliente.delete("/api/proveedores/1").status_code == 409
 
 
@@ -81,3 +82,10 @@ def test_directorio_es_solo_lectura(cliente):
     datos = {"nombre": "Otro Nombre", "correo": "otro@empresa.example", "sector": "Taller"}
     assert cliente.put("/api/usuarios/1", json=datos).status_code == 404
     assert cliente.delete("/api/usuarios/1").status_code == 404
+
+
+def test_datos_del_panel(cliente):
+    d = cliente.get("/api/panel").json()
+    meses = [f["mes"] for f in d["compras_por_mes"]]
+    assert meses == sorted(meses) and len(meses) == 6
+    assert sum(f["n"] for f in d["compras_por_proveedor"]) == 694100

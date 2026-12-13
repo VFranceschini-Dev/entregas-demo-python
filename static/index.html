@@ -35,9 +35,19 @@
   .baja { background: #FFE0D9; color: #9C2308; }
   .tarjetas { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
   .numero { font-size: 32px; font-weight: 700; color: var(--violeta); }
-  .fila { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
-  .fila span { width: 120px; }
-  .barra { height: 14px; background: var(--violeta); border-radius: 4px; }
+  .graficos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 0 14px; }
+  .graficos section { min-width: 0; }
+  .detalle { color: #555; font-size: 13px; margin: 0 0 10px; }
+  .fila { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 14px; }
+  .fila span { width: 130px; flex: none; }
+  .pista { flex: 1; }
+  .barra { height: 14px; min-width: 2px; background: var(--violeta); border-radius: 0 4px 4px 0; }
+  .columnas { display: flex; align-items: flex-end; gap: 8px; overflow-x: auto; }
+  .columna { flex: 1; min-width: 56px; text-align: center; font-size: 12px; }
+  .columna div { width: 60%; margin: 4px auto 0; background: var(--violeta); border-radius: 4px 4px 0 0; }
+  .columna span { display: block; border-top: 1px solid var(--borde); padding-top: 4px; }
+  .fila:hover, .columna:hover { background: #F7F2FF; }
+  details { margin-top: 10px; font-size: 13px; }
   .opciones label { display: block; margin-bottom: 6px; }
   .rubrica { font-size: 36px; display: block; min-height: 50px; }
   @media print { header, .no-imprimir { display: none; } section { border: 0; } }
@@ -107,22 +117,58 @@ function useAbm(ruta, vacio, avisar, recargar) {
   return { editando, guardar, borrar, editar, limpiar, campo };
 }
 
+const pesos = n => "$ " + n.toLocaleString("es-AR", { maximumFractionDigits: 0 });
+const MESES = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
+const mes = s => MESES[Number(s.slice(5)) - 1] + " " + s.slice(2, 4);
+
+// Gráfico de una sola serie: un color, valor visible, detalle al pasar el mouse y vista de tabla.
+function Grafico({ titulo, filas, clave, ver = String, formato = String, columnas }) {
+  const maximo = Math.max(1, ...filas.map(f => f.n));
+  const total = filas.reduce((s, f) => s + f.n, 0);
+  const [activo, setActivo] = useState(null);
+  const marca = (f, i) => ({ tabIndex: 0, onMouseEnter: () => setActivo(i), onMouseLeave: () => setActivo(null),
+    onFocus: () => setActivo(i), onBlur: () => setActivo(null) });
+  return (<section>
+    <h3>{titulo}</h3>
+    {!filas.length ? <p>Todavía no hay datos.</p> : <>
+      <p className="detalle">{activo === null || !filas[activo]
+        ? "Total: " + formato(total)
+        : ver(filas[activo][clave]) + ": " + formato(filas[activo].n) + " (" + Math.round(filas[activo].n / total * 100) + "%)"}</p>
+      {columnas
+        ? <div className="columnas">{filas.map((f, i) =>
+            <div className="columna" key={f[clave]} {...marca(f, i)}>
+              <small>{formato(f.n)}</small>
+              <div style={{ height: f.n / maximo * 140 }}></div>
+              <span>{ver(f[clave])}</span>
+            </div>)}</div>
+        : filas.map((f, i) =>
+            <div className="fila" key={f[clave]} {...marca(f, i)}><span>{ver(f[clave])}</span>
+              <div className="pista"><div className="barra" style={{ width: (f.n / maximo * 100) + "%" }}></div></div>
+              <b>{formato(f.n)}</b></div>)}
+      <details><summary>Ver como tabla</summary>
+        <Tabla filas={filas.map((f, i) => ({ ...f, id: i }))} columnas={[["Categoría", f => ver(f[clave])], ["Valor", f => formato(f.n)]]} />
+      </details>
+    </>}
+  </section>);
+}
+
 function Panel() {
   const [d, setD] = useState(null);
   useEffect(() => { api("/api/panel").then(setD); }, []);
   if (!d) return <p>Cargando…</p>;
-  const Barras = ({ titulo, filas, clave }) => (
-    <section><h3>{titulo}</h3>{filas.map(f =>
-      <div className="fila" key={f[clave]}><span>{f[clave]}</span>
-        <div className="barra" style={{ width: (f.n / d.equipos * 60) + "%" }}></div><b>{f.n}</b></div>)}
-    </section>);
   return (<>
     <div className="tarjetas">
-      {[["Equipos", d.equipos], ["Colaboradores", d.colaboradores], ["Firmas pendientes", d.firmas_pendientes]].map(([t, n]) =>
+      {[["Equipos", d.equipos], ["Colaboradores", d.colaboradores], ["Firmas pendientes", d.firmas_pendientes],
+        ["Facturas a revisar", d.facturas_pendientes]].map(([t, n]) =>
         <section key={t}><div className="numero">{n}</div>{t}</section>)}
     </div>
-    <Barras titulo="Equipos por estado" filas={d.por_estado} clave="estado" />
-    <Barras titulo="Equipos por tipo" filas={d.por_tipo} clave="tipo" />
+    <div className="graficos">
+      <Grafico titulo="Equipos por estado" filas={d.por_estado} clave="estado" />
+      <Grafico titulo="Equipos por tipo" filas={d.por_tipo} clave="tipo" />
+      <Grafico titulo="Compras por mes (ARS)" filas={d.compras_por_mes} clave="mes" ver={mes} formato={pesos} columnas />
+      <Grafico titulo="Compras por proveedor (ARS)" filas={d.compras_por_proveedor} clave="proveedor" formato={pesos} />
+      <Grafico titulo="Entregas por estado" filas={d.entregas} clave="estado" />
+    </div>
   </>);
 }
 

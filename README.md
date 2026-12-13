@@ -13,10 +13,10 @@ Abrí http://127.0.0.1:8000 (la documentación de la API está en /docs).
 
 Pruebas:  .venv\Scripts\python -m pytest
 
-Para empezar de cero, cerrá el servidor y borrá el archivo demo3.db.
+Para empezar de cero, cerrá el servidor y borrá el archivo demo4.db.
 
 ## Recorrido para mostrarla
-1. Panel: totales y equipos por estado y tipo.
+1. Panel: totales y gráficos de equipos, entregas y compras.
 2. Equipamientos: alta, edición, baja y búsqueda.
 3. Colaboradores: agregar uno local; los del directorio son de solo lectura.
 4. Entregas: elegir colaborador y uno o varios equipos; firmar e imprimir la constancia.

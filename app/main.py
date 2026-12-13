@@ -155,4 +155,17 @@ def panel():
         "firmas_pendientes": contar("SELECT COUNT(*) AS n FROM entregas WHERE firmada IS NULL"),
         "por_estado": consultar("SELECT estado, COUNT(*) AS n FROM equipos GROUP BY estado ORDER BY n DESC"),
         "por_tipo": consultar("SELECT tipo, COUNT(*) AS n FROM equipos GROUP BY tipo ORDER BY n DESC"),
+        "facturas_pendientes": contar("SELECT COUNT(*) AS n FROM facturas WHERE estado = 'pendiente'"),
+        "entregas": consultar(
+            """SELECT CASE WHEN firmada IS NOT NULL THEN 'firmada' WHEN vista IS NOT NULL THEN 'vista'
+                      ELSE 'enviada' END AS estado, COUNT(*) AS n FROM entregas GROUP BY 1 ORDER BY n DESC"""),
+        # Solo pesos: sumar monedas distintas daría un número sin sentido.
+        "compras_por_mes": consultar(
+            """SELECT substr(fecha, 1, 7) AS mes, ROUND(SUM(total), 2) AS n FROM facturas
+               WHERE moneda = 'ARS' AND fecha <> '' AND total IS NOT NULL
+               GROUP BY mes ORDER BY mes DESC LIMIT 6""")[::-1],
+        "compras_por_proveedor": consultar(
+            """SELECT p.nombre AS proveedor, ROUND(SUM(f.total), 2) AS n FROM facturas f
+               JOIN proveedores p ON p.id = f.proveedor_id
+               WHERE f.moneda = 'ARS' AND f.total IS NOT NULL GROUP BY p.id ORDER BY n DESC"""),
     }
