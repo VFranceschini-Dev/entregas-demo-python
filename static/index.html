@@ -90,7 +90,6 @@ function Tabla({ columnas, filas }) {
   );
 }
 
-const VACIO_C = { nombre: "", correo: "", sector: "" };
 const VACIO_E = { descripcion: "", serie: "", tipo: "notebook", estado: "disponible" };
 const TIPOS = ["notebook", "monitor", "telefono", "impresora", "otro"];
 
@@ -198,29 +197,15 @@ function Equipamientos({ avisar }) {
   </>);
 }
 
-function Colaboradores({ avisar }) {
+function Colaboradores() {
   const [busqueda, setBusqueda] = useState("");
-  const [usuarios, recargar] = useLista("/api/usuarios?correo=" + encodeURIComponent(busqueda));
-  const abm = useAbm("/api/usuarios", VACIO_C, avisar, recargar);
-  return (<>
-    <section>
-      <h3>{abm.editando ? "Editar colaborador" : "Colaborador nuevo"}</h3>
-      <form onSubmit={abm.guardar}>
-        <input {...abm.campo("nombre")} /><input {...abm.campo("correo")} /><input {...abm.campo("sector")} />
-        <button className="principal">Guardar</button>
-        {abm.editando && <button type="button" onClick={abm.limpiar}>Cancelar</button>}
-      </form>
-    </section>
-    <section>
-      <h3>Colaboradores</h3>
-      <input placeholder="Buscar por correo" value={busqueda} onChange={e => setBusqueda(e.target.value)} />
-      <Tabla filas={usuarios} columnas={[["Nombre", u => u.nombre], ["Correo", u => u.correo], ["Sector", u => u.sector],
-        ["Origen", u => u.origen],
-        ["Acciones", u => u.origen === "local"
-          ? <><button onClick={() => abm.editar(u)}>Editar</button> <button onClick={() => abm.borrar(u.id)}>Borrar</button></>
-          : "solo lectura"]]} />
-    </section>
-  </>);
+  const [usuarios] = useLista("/api/usuarios?correo=" + encodeURIComponent(busqueda));
+  return (<section>
+    <h3>Colaboradores</h3>
+    <p>Se leen de Zammad, que los recibe desde Active Directory (simulado). Las altas y cambios los hace Sistemas en el directorio.</p>
+    <input placeholder="Buscar por correo" value={busqueda} onChange={e => setBusqueda(e.target.value)} />
+    <Tabla filas={usuarios} columnas={[["Nombre", u => u.nombre], ["Correo", u => u.correo], ["Sector", u => u.sector]]} />
+  </section>);
 }
 
 const chip = v => <span className={"chip " + v}>{v}</span>;

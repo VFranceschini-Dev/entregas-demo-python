@@ -30,3 +30,18 @@ def listar() -> list[dict]:
         return [dict(f) for f in con.execute("SELECT * FROM tickets ORDER BY numero DESC")]
     finally:
         con.close()
+
+
+def buscar_usuarios(correo: str = "") -> list[dict]:
+    """Solo lectura. En la vida real: GET /api/v1/users/search?query=<correo> con el token.
+
+    Zammad recibe esos usuarios sincronizados desde Active Directory.
+    """
+    con = db.conectar()
+    try:
+        # El "?" evita la inyección SQL: el dato nunca se pega dentro de la consulta.
+        return [dict(f) for f in con.execute(
+            "SELECT id, nombre, correo, sector FROM usuarios WHERE correo LIKE ? ORDER BY nombre",
+            (f"%{correo.strip().lower()}%",))]
+    finally:
+        con.close()

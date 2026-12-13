@@ -4,13 +4,13 @@ import sqlite3
 from pathlib import Path
 
 # En Vercel solo se puede escribir en /tmp y los datos son temporales.
-RUTA = (Path("/tmp/demo4.db") if os.getenv("VERCEL")
-        else Path(__file__).resolve().parent.parent / "demo4.db")
+RUTA = (Path("/tmp/demo5.db") if os.getenv("VERCEL")
+        else Path(__file__).resolve().parent.parent / "demo5.db")
 
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS usuarios (
     id INTEGER PRIMARY KEY, nombre TEXT NOT NULL, correo TEXT NOT NULL UNIQUE,
-    sector TEXT NOT NULL, origen TEXT NOT NULL CHECK (origen IN ('directorio','local'))
+    sector TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS equipos (
     id INTEGER PRIMARY KEY, descripcion TEXT NOT NULL, serie TEXT NOT NULL UNIQUE,
@@ -47,10 +47,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS factura_unica ON facturas (proveedor_id, numer
 """
 
 DATOS = """
-INSERT OR IGNORE INTO usuarios (nombre, correo, sector, origen) VALUES
-  ('Ana Pérez',   'ana.perez@empresa.example',   'Ventas',          'directorio'),
-  ('Bruno Díaz',  'bruno.diaz@empresa.example',  'Administración',  'directorio'),
-  ('Carla Gómez', 'carla.gomez@empresa.example', 'Taller',          'directorio');
+INSERT OR IGNORE INTO usuarios (nombre, correo, sector) VALUES
+  ('Ana Pérez',   'ana.perez@empresa.example',   'Ventas'),
+  ('Bruno Díaz',  'bruno.diaz@empresa.example',  'Administración'),
+  ('Carla Gómez', 'carla.gomez@empresa.example', 'Taller');
 INSERT OR IGNORE INTO equipos (descripcion, serie, tipo, estado) VALUES
   ('Notebook 14 pulgadas',   'DEMO-NB-001', 'notebook',  'disponible'),
   ('Monitor 24 pulgadas',    'DEMO-MO-002', 'monitor',   'disponible'),

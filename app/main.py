@@ -24,12 +24,6 @@ app.include_router(entregas.rutas)
 app.include_router(facturas.rutas)
 
 
-class NuevoUsuario(BaseModel):
-    nombre: str = Field(min_length=2)
-    correo: str = Field(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
-    sector: str = Field(min_length=2)
-
-
 class Equipo(BaseModel):
     descripcion: str = Field(min_length=3)
     serie: str = Field(min_length=3)
@@ -54,50 +48,10 @@ def bandeja_simulada():
     return zammad.listar()
 
 
-# ---------- Usuarios ----------
+# ---------- Usuarios (solo lectura, a través de Zammad) ----------
 @app.get("/api/usuarios")
 def listar_usuarios(correo: str = ""):
-    # El "?" evita la inyección SQL: el dato nunca se pega dentro de la consulta.
-    return consultar(
-        "SELECT * FROM usuarios WHERE correo LIKE ? ORDER BY nombre",
-        (f"%{correo.strip().lower()}%",))
-
-
-@app.post("/api/usuarios", status_code=201)
-def crear_usuario(u: NuevoUsuario):
-    """Los usuarios nuevos quedan como 'local': el directorio no se modifica."""
-    con = db.conectar()
-    try:
-        with con:
-            fila = con.execute(
-                "INSERT INTO usuarios (nombre, correo, sector, origen) VALUES (?,?,?,'local')",
-                (u.nombre.strip(), u.correo.lower(), u.sector.strip()))
-        return {"id": fila.lastrowid}
-    except db.sqlite3.IntegrityError:
-        raise HTTPException(409, "Ya existe un usuario con ese correo")
-    finally:
-        con.close()
-
-
-@app.put("/api/usuarios/{usuario_id}")
-def editar_usuario(usuario_id: int, u: NuevoUsuario):
-    """Solo se editan los locales: el directorio es de solo lectura."""
-    cambios = ejecutar(
-        "UPDATE usuarios SET nombre=?, correo=?, sector=? WHERE id=? AND origen='local'",
-        (u.nombre.strip(), u.correo.lower(), u.sector.strip(), usuario_id),
-        "Ya existe un usuario con ese correo")
-    if not cambios:
-        raise HTTPException(404, "No existe o es del directorio (solo lectura)")
-    return {"ok": True}
-
-
-@app.delete("/api/usuarios/{usuario_id}")
-def borrar_usuario(usuario_id: int):
-    cambios = ejecutar("DELETE FROM usuarios WHERE id=? AND origen='local'", (usuario_id,),
-                       "Tiene entregas registradas: no se puede borrar")
-    if not cambios:
-        raise HTTPException(404, "No existe o es del directorio (solo lectura)")
-    return {"ok": True}
+    return zammad.buscar_usuarios(correo)
 
 
 # ---------- Equipamientos ----------

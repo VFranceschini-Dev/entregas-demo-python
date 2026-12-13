@@ -13,12 +13,12 @@ Abrí http://127.0.0.1:8000 (la documentación de la API está en /docs).
 
 Pruebas:  .venv\Scripts\python -m pytest
 
-Para empezar de cero, cerrá el servidor y borrá el archivo demo4.db.
+Para empezar de cero, cerrá el servidor y borrá el archivo demo5.db.
 
 ## Recorrido para mostrarla
 1. Panel: totales y gráficos de equipos, entregas y compras.
 2. Equipamientos: alta, edición, baja y búsqueda.
-3. Colaboradores: agregar uno local; los del directorio son de solo lectura.
+3. Colaboradores: buscar por correo; se leen desde Zammad y no se pueden crear ni editar.
 4. Entregas: elegir colaborador y uno o varios equipos; firmar e imprimir la constancia.
 5. Correos: ver el mensaje, las notas y el estado del ticket (Zammad simulado).
 6. Proveedores y Facturas: simular un correo o subir el PDF de ejemplo, revisar y procesar.
