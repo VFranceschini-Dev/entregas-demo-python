@@ -1,5 +1,13 @@
 # Entregas de equipos (demo en Python)
 
+**Demo en línea:** https://dashbord-equipos.vercel.app
+
+**Tecnologías:** Python · FastAPI · SQLite · React · pytest · Vercel
+
+**Autoría:** Verónica Luciana Franceschini ([@VFranceschini-Dev](https://github.com/VFranceschini-Dev)), desarrollada con asistencia de IA.
+
+Aplicación para dar trazabilidad a las entregas de equipamiento informático y recibir facturas de proveedores.
+
 Demo escrita desde cero. Todos los datos son inventados. No se conecta a ningún
 sistema real: Zammad, el directorio de usuarios y los correos están simulados.
 
