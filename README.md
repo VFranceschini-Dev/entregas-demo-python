@@ -4,12 +4,9 @@
 
 **Tecnologías:** Python · FastAPI · SQLite · React · pytest · Vercel
 
-**Autoría:** Verónica Luciana Franceschini ([@VFranceschini-Dev](https://github.com/VFranceschini-Dev)), desarrollada con asistencia de IA.
-
+**Autoría:** Verónica Luciana Franceschini ([@VFranceschini-Dev](https://github.com/VFranceschini-Dev)).
 Aplicación para dar trazabilidad a las entregas de equipamiento informático y recibir facturas de proveedores.
 
-Demo escrita desde cero. Todos los datos son inventados. No se conecta a ningún
-sistema real: Zammad, el directorio de usuarios y los correos están simulados.
 
 ## Cómo ejecutarla en Windows (PowerShell, dentro de esta carpeta)
 
