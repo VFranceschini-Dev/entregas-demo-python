@@ -109,5 +109,8 @@ El proyecto incluye tests automatizados para validar los flujos críticos de la 
 
 ## 👩‍💻 Autoría
 
-Desarrollado por **Verónica L. Franceschini** ([@VFranceschini-Dev](https://github.com/VFranceschini-Dev)) · **Aditron Tech**.
+Desarrollado por **Verónica L. Franceschini** ([@VFranceschini-Dev](https://github.com/VFranceschini-Dev)) bajo la marca **Aditron Tech**.  
+📧 `aditron.tech@gmail.com` · 📸 Instagram: [@aditron.tech](https://instagram.com)
+
+© Aditron Tech. Todos los derechos reservados.
 
